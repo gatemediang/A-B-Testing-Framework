@@ -1,0 +1,33 @@
+{
+  "name": "ExperimentIQ — R A/B Testing Framework",
+  "image": "ghcr.io/rocker-org/devcontainer/r-ver:4.3",
+  "features": {
+    "ghcr.io/rocker-org/devcontainer-features/r-packages:1": {
+      "packages": "dplyr,tibble,readr,tidyr",
+      "installSystemRequirements": true
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "REditorSupport.r",
+        "RDebugger.r-debugger",
+        "mechatroner.rainbow-csv",
+        "ms-vscode.live-server"
+      ],
+      "settings": {
+        "r.rterm.linux": "/usr/local/bin/R",
+        "r.plot.useHttpgd": true
+      }
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "Dashboard",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "remoteUser": "root"
+}

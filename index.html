@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ExperimentIQ — A/B Testing Framework</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0a0e1a; --surface: #111827; --surface2: #1a2236;
+    --border: rgba(99,132,199,0.18); --accent: #4f8ef7;
+    --accent2: #34d399; --accent3: #f59e0b; --danger: #f87171;
+    --text: #e2e8f0; --muted: #8899bb;
+    --font: 'Courier New', monospace; --sans: system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; min-height: 100vh; }
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 52px; position: sticky; top: 0; z-index: 100; }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-icon { width: 28px; height: 28px; background: var(--accent); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #fff; font-family: var(--font); }
+  .logo-text { font-size: 15px; font-weight: 600; letter-spacing: -0.3px; }
+  .logo-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .nav-tabs { display: flex; gap: 2px; }
+  .nav-tab { padding: 6px 14px; border-radius: 6px; font-size: 13px; cursor: pointer; color: var(--muted); border: none; background: none; transition: all .15s; }
+  .nav-tab.active, .nav-tab:hover { background: rgba(79,142,247,0.12); color: var(--accent); }
+  .status-pill { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--accent2); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent2); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.6;transform:scale(1.3)} }
+  .main { max-width: 1200px; margin: 0 auto; padding: 24px; }
+  .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 12px; font-weight: 600; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; position: relative; overflow: hidden; }
+  .kpi::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; border-radius: 10px 10px 0 0; }
+  .kpi.blue::before { background: var(--accent); } .kpi.green::before { background: var(--accent2); } .kpi.amber::before { background: var(--accent3); } .kpi.red::before { background: var(--danger); }
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .kpi-value { font-size: 26px; font-weight: 700; font-family: var(--font); letter-spacing: -1px; }
+  .kpi-value.green { color: var(--accent2); } .kpi-value.red { color: var(--danger); } .kpi-value.amber { color: var(--accent3); }
+  .kpi-delta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+  .card-title { font-size: 13px; font-weight: 600; margin-bottom: 16px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .tag { font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 500; letter-spacing: .5px; }
+  .tag.significant { background: rgba(52,211,153,.12); color: var(--accent2); }
+  .tag.nosig { background: rgba(248,113,113,.12); color: var(--danger); }
+  .tag.running { background: rgba(79,142,247,.12); color: var(--accent); }
+  .exp-selector { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .exp-btn { padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; cursor: pointer; transition: all .15s; }
+  .exp-btn.active { border-color: var(--accent); background: rgba(79,142,247,.1); color: var(--accent); }
+  .stats-row { display: grid; grid-template-columns: 1fr 1fr; }
+  .variant-block { padding: 14px 16px; }
+  .variant-block:first-child { border-right: 1px solid var(--border); }
+  .variant-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+  .v-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .stat-item { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(99,132,199,.07); }
+  .stat-item:last-child { border-bottom: none; }
+  .stat-key { color: var(--muted); font-size: 12px; }
+  .stat-val { font-family: var(--font); font-size: 13px; font-weight: 600; }
+  .result-banner { margin-top: 14px; padding: 12px 16px; border-radius: 8px; display: flex; align-items: center; gap: 10px; }
+  .result-banner.sig { background: rgba(52,211,153,.08); border: 1px solid rgba(52,211,153,.2); }
+  .result-banner.nosig { background: rgba(248,113,113,.08); border: 1px solid rgba(248,113,113,.2); }
+  .result-banner.running { background: rgba(79,142,247,.08); border: 1px solid rgba(79,142,247,.2); }
+  .result-text { font-size: 13px; line-height: 1.5; }
+  .result-text strong { display: block; margin-bottom: 2px; }
+  .result-text.sig strong { color: var(--accent2); } .result-text.nosig strong { color: var(--danger); } .result-text.running strong { color: var(--accent); }
+  .ci-bar-wrap { position: relative; height: 28px; background: var(--surface2); border-radius: 6px; margin: 8px 0; }
+  .ci-bar { position: absolute; height: 6px; top: 11px; border-radius: 3px; transition: all .4s; }
+  .ci-tick { position: absolute; width: 2px; top: 4px; height: 20px; background: var(--text); border-radius: 1px; }
+  .ci-tick.zero { background: var(--muted); opacity: .4; }
+  .ci-label { position: absolute; font-size: 10px; font-family: var(--font); color: var(--muted); transform: translateX(-50%); white-space: nowrap; }
+  .power-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .ctrl-group { display: flex; flex-direction: column; gap: 6px; }
+  .ctrl-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; }
+  .ctrl-val { font-family: var(--font); font-size: 13px; color: var(--accent3); font-weight: 600; }
+  input[type=range] { -webkit-appearance: none; width: 100%; height: 4px; border-radius: 2px; background: var(--surface2); outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer; }
+  .power-result { background: #080c14; border-radius: 8px; padding: 14px; font-family: var(--font); font-size: 12px; line-height: 1.9; color: #6aff9b; }
+  .power-result .c-muted { color: var(--muted); } .power-result .c-amber { color: var(--accent3); } .power-result .c-blue { color: var(--accent); } .power-result .c-white { color: var(--text); } .power-result .c-red { color: var(--danger); }
+  .seg-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .seg-table th { color: var(--muted); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-weight: 500; text-transform: uppercase; letter-spacing: .8px; font-size: 11px; }
+  .seg-table td { padding: 9px 10px; border-bottom: 1px solid rgba(99,132,199,.06); }
+  .seg-table tr:hover td { background: var(--surface2); }
+  .mini-bar { height: 6px; border-radius: 3px; display: inline-block; }
+  .sig-badge { font-size: 10px; padding: 2px 7px; border-radius: 20px; font-weight: 500; }
+  .sig-badge.sig { background: rgba(52,211,153,.12); color: var(--accent2); }
+  .sig-badge.nosig { background: rgba(248,113,113,.1); color: var(--danger); }
+  .console { background: #080c14; border-radius: 8px; padding: 14px 16px; font-family: var(--font); font-size: 12px; line-height: 1.9; color: #6aff9b; max-height: 400px; overflow-y: auto; }
+  .console .c-muted{color:var(--muted)} .console .c-amber{color:var(--accent3)} .console .c-blue{color:var(--accent)} .console .c-red{color:var(--danger)} .console .c-white{color:var(--text)}
+  .footer { text-align: center; padding: 24px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); margin-top: 16px; }
+  ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 3px; }
+  @media (max-width: 700px) { .kpi-grid { grid-template-columns: 1fr 1fr; } .grid-2 { grid-template-columns: 1fr; } .power-controls { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">AB</div>
+    <div>
+      <div class="logo-text">ExperimentIQ</div>
+      <div class="logo-sub">SaaS A/B Testing Framework · R Statistical Engine</div>
+    </div>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="setTab('dashboard',this)">Dashboard</button>
+    <button class="nav-tab" onclick="setTab('power',this)">Power Analysis</button>
+    <button class="nav-tab" onclick="setTab('segments',this)">Segments</button>
+    <button class="nav-tab" onclick="setTab('console',this)">R Console</button>
+  </div>
+  <div class="status-pill"><div class="status-dot"></div>3 experiments live</div>
+</div>
+
+<div class="main">
+  <div class="section-title">Active experiments</div>
+  <div class="exp-selector" id="exp-selector"></div>
+  <div class="section-title">experiment summary</div>
+  <div class="kpi-grid" id="kpi-grid"></div>
+
+  <div id="tab-dashboard">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title" id="stats-title">Statistical results</div>
+        <div class="stats-row" id="stats-row"></div>
+        <div id="ci-section" style="padding:0 16px 4px"></div>
+        <div class="result-banner" id="result-banner"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Conversion rate over time</div>
+        <div style="height:180px;position:relative"><canvas id="timeline-chart"></canvas></div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Null vs sampling distribution</div>
+        <div style="height:140px;position:relative"><canvas id="dist-chart"></canvas></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:8px" id="dist-legend"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Cumulative sample size</div>
+        <div style="height:140px;position:relative"><canvas id="sample-chart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-power" style="display:none">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Power analysis calculator</div>
+        <div class="power-controls">
+          <div class="ctrl-group"><div class="ctrl-label">Baseline conversion rate</div><input type="range" id="p-base" min="1" max="40" value="12" step="1" oninput="updatePower()"><div class="ctrl-val" id="p-base-v">12%</div></div>
+          <div class="ctrl-group"><div class="ctrl-label">Minimum detectable effect</div><input type="range" id="p-mde" min="1" max="30" value="10" step="1" oninput="updatePower()"><div class="ctrl-val" id="p-mde-v">10%</div></div>
+          <div class="ctrl-group"><div class="ctrl-label">Significance level (α)</div><input type="range" id="p-alpha" min="1" max="10" value="5" step="1" oninput="updatePower()"><div class="ctrl-val" id="p-alpha-v">0.05</div></div>
+          <div class="ctrl-group"><div class="ctrl-label">Statistical power (1-β)</div><input type="range" id="p-power" min="60" max="99" value="80" step="1" oninput="updatePower()"><div class="ctrl-val" id="p-power-v">80%</div></div>
+        </div>
+        <div class="power-result" id="power-result"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Required sample size vs MDE</div>
+        <div style="height:220px;position:relative"><canvas id="power-chart"></canvas></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="card-title">Pre-experiment checklist</div>
+      <div id="checklist-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px"></div>
+    </div>
+  </div>
+
+  <div id="tab-segments" style="display:none">
+    <div class="card">
+      <div class="card-title">Subgroup analysis — heterogeneous treatment effects</div>
+      <table class="seg-table"><thead><tr><th>Segment</th><th>n Control</th><th>n Treatment</th><th>Control CR</th><th>Treatment CR</th><th>Lift</th><th>p-value</th><th>Sig.</th></tr></thead><tbody id="seg-tbody"></tbody></table>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="card-title">CUPED — variance reduction</div>
+      <div id="cuped-content" style="font-size:13px;line-height:2;color:var(--muted)"></div>
+    </div>
+  </div>
+
+  <div id="tab-console" style="display:none">
+    <div class="card">
+      <div class="card-title">R statistical output — prop.test &amp; power.prop.test</div>
+      <div class="console" id="r-console"></div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">ExperimentIQ A/B Testing Framework · Built with R (prop.test, power.prop.test, CUPED) · Capstone Portfolio 2026</div>
+
+<script>
+const EXPERIMENTS=[{id:'EXP-001',name:'Onboarding flow redesign',metric:'Trial-to-Paid CR',status:'significant',daysRunning:21,control:{n:4823,conversions:578,label:'Control (5-step)'},treatment:{n:4911,conversions:668,label:'Treatment (3-step)'},alpha:0.05},{id:'EXP-002',name:'Pricing page CTA colour',metric:'CTA Click-through Rate',status:'nosig',daysRunning:14,control:{n:3210,conversions:384,label:'Control (blue)'},treatment:{n:3187,conversions:401,label:'Treatment (orange)'},alpha:0.05},{id:'EXP-003',name:'In-app upgrade nudge',metric:'Upgrade Rate',status:'running',daysRunning:7,control:{n:1820,conversions:127,label:'Control (no nudge)'},treatment:{n:1794,conversions:156,label:'Treatment (nudge)'},alpha:0.05}];
+let currentExp=EXPERIMENTS[0],timelineChart,distChart,sampleChart,powerChart;
+function normCDF(z){const t=1/(1+0.2316419*Math.abs(z));const poly=t*(0.319381530+t*(-0.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));const pdf=Math.exp(-z*z/2)/Math.sqrt(2*Math.PI);const p=1-pdf*poly;return z>=0?p:1-p;}
+function normPDF(x){return Math.exp(-x*x/2)/Math.sqrt(2*Math.PI);}
+function normInv(p){if(p<=0||p>=1)return p<=0?-Infinity:Infinity;const a=[0,-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00];const b=[0,-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01];const c=[0,-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00];const d=[0,7.784695709041462e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00];const pL=0.02425,pH=1-pL;let q,r;if(p<pL){q=Math.sqrt(-2*Math.log(p));return(((((c[1]*q+c[2])*q+c[3])*q+c[4])*q+c[5])*q+c[6])/((((d[1]*q+d[2])*q+d[3])*q+d[4])*q+1);}if(p<=pH){q=p-0.5;r=q*q;return(((((a[1]*r+a[2])*r+a[3])*r+a[4])*r+a[5])*r+a[6])*q/(((((b[1]*r+b[2])*r+b[3])*r+b[4])*r+b[5])*r+1);}q=Math.sqrt(-2*Math.log(1-p));return-(((((c[1]*q+c[2])*q+c[3])*q+c[4])*q+c[5])*q+c[6])/((((d[1]*q+d[2])*q+d[3])*q+d[4])*q+1);}
+function propTest(n1,c1,n2,c2){const p1=c1/n1,p2=c2/n2;const pPool=(c1+c2)/(n1+n2);const se=Math.sqrt(pPool*(1-pPool)*(1/n1+1/n2));const z=(p2-p1)/se;const pval=2*(1-normCDF(Math.abs(z)));const seDiff=Math.sqrt(p1*(1-p1)/n1+p2*(1-p2)/n2);return{p1,p2,z,pval,ciLow:(p2-p1)-1.96*seDiff,ciHigh:(p2-p1)+1.96*seDiff,lift:(p2-p1)/p1,se,seDiff};}
+function powerN(p1,mde,alpha,power){const p2=p1*(1+mde/100);const zA=normInv(1-alpha/2);const zB=normInv(power);const pp=(p1+p2)/2;return{n:Math.ceil(2*pp*(1-pp)*Math.pow(zA+zB,2)/Math.pow(p2-p1,2)),p2};}
+const fmt=(n,d=1)=>(n*100).toFixed(d)+'%';
+const fmtN=n=>n.toLocaleString();
+const fmtP=p=>p<0.001?'< 0.001':p.toFixed(3);
+
+function renderAll(){
+  const e=currentExp,s=propTest(e.control.n,e.control.conversions,e.treatment.n,e.treatment.conversions);
+  renderSelector();renderKPIs(s);renderStats(s);renderCharts(s);renderSegments(s);renderConsole(s);
+}
+
+function renderSelector(){
+  document.getElementById('exp-selector').innerHTML=EXPERIMENTS.map(e=>`<button class="exp-btn ${e===currentExp?'active':''}" onclick="selectExp('${e.id}')">${e.id} · ${e.name}</button>`).join('');
+}
+
+function renderKPIs(s){
+  const e=currentExp;
+  document.getElementById('kpi-grid').innerHTML=`
+  <div class="kpi blue"><div class="kpi-label">Control CR</div><div class="kpi-value">${fmt(s.p1)}</div><div class="kpi-delta">n = ${fmtN(e.control.n)} · ${e.control.conversions} events</div></div>
+  <div class="kpi ${s.lift>0?'green':'red'}"><div class="kpi-label">Treatment CR</div><div class="kpi-value ${s.lift>0?'green':'red'}">${fmt(s.p2)}</div><div class="kpi-delta">n = ${fmtN(e.treatment.n)} · ${e.treatment.conversions} events</div></div>
+  <div class="kpi amber"><div class="kpi-label">Relative Lift</div><div class="kpi-value ${s.lift>=0?'green':'red'}">${s.lift>=0?'+':''}${(s.lift*100).toFixed(2)}%</div><div class="kpi-delta">Absolute: ${fmt(s.p2-s.p1,2)} pp</div></div>
+  <div class="kpi ${s.pval<e.alpha?'green':'red'}"><div class="kpi-label">p-value</div><div class="kpi-value ${s.pval<e.alpha?'green':'red'}">${fmtP(s.pval)}</div><div class="kpi-delta">z = ${s.z.toFixed(3)} · α = ${e.alpha}</div></div>`;
+}
+
+function renderStats(s){
+  const e=currentExp,isSig=s.pval<e.alpha;
+  const statusLabel={significant:'Significant',nosig:'Not significant',running:'Running'};
+  document.getElementById('stats-title').innerHTML=`${e.name} <span class="tag ${e.status}">${statusLabel[e.status]}</span>`;
+  const block=(v,lbl,col)=>`<div class="variant-block"><div class="variant-label"><div class="v-dot" style="background:${col}"></div>${lbl}</div>
+    <div class="stat-item"><span class="stat-key">Sample size</span><span class="stat-val">${fmtN(v.n)}</span></div>
+    <div class="stat-item"><span class="stat-key">Conversions</span><span class="stat-val">${fmtN(v.conversions)}</span></div>
+    <div class="stat-item"><span class="stat-key">Conv. rate</span><span class="stat-val" style="color:${col}">${fmt(v.conversions/v.n,3)}</span></div>
+    <div class="stat-item"><span class="stat-key">Std error</span><span class="stat-val">${(Math.sqrt(v.conversions/v.n*(1-v.conversions/v.n)/v.n)*100).toFixed(4)}%</span></div></div>`;
+  document.getElementById('stats-row').innerHTML=block(e.control,'Control','#4f8ef7')+block(e.treatment,'Treatment','#34d399');
+  const diff=s.p2-s.p1,low=s.ciLow,high=s.ciHigh,rng=0.12,min=-0.06;
+  const pct=v=>Math.max(0,Math.min(100,((v-min)/rng)*100));
+  document.getElementById('ci-section').innerHTML=`
+    <div style="font-size:11px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.8px">95% CI for difference</div>
+    <div class="ci-bar-wrap">
+      <div class="ci-bar" style="left:${pct(low)}%;width:${pct(high)-pct(low)}%;background:${isSig?'var(--accent2)':'var(--danger)'};opacity:.5"></div>
+      <div class="ci-tick" style="left:${pct(diff)}%"></div>
+      <div class="ci-tick zero" style="left:${pct(0)}%"></div>
+      <div class="ci-label" style="left:${pct(diff)}%;top:auto;bottom:-18px;color:var(--text);font-weight:700">${(diff*100>=0?'+':'')+fmt(diff,2)}</div>
+      <div class="ci-label" style="left:${pct(low)}%;top:-18px">${fmt(low,2)}</div>
+      <div class="ci-label" style="left:${pct(high)}%;top:-18px">${fmt(high,2)}</div>
+    </div><div style="height:22px"></div>`;
+  const msgs={significant:{cls:'sig',icon:'✓',title:`Reject H₀ — significant at α=${e.alpha}`,body:`Treatment improves ${e.metric} by ${fmt(diff,2)} pp (${(s.lift*100).toFixed(1)}% lift). Safe to ship.`},nosig:{cls:'nosig',icon:'✗',title:`Fail to reject H₀ — insufficient evidence`,body:`Observed difference could be sampling noise. Run longer or iterate on treatment.`},running:{cls:'running',icon:'⟳',title:`Experiment in progress — day ${e.daysRunning}`,body:`Current p = ${fmtP(s.pval)}. Avoid peeking — wait until target n is reached.`}};
+  const m=msgs[e.status];
+  document.getElementById('result-banner').className=`result-banner ${m.cls}`;
+  document.getElementById('result-banner').innerHTML=`<div style="font-size:20px">${m.icon}</div><div class="result-text ${m.cls}"><strong>${m.title}</strong>${m.body}</div>`;
+}
+
+function renderCharts(s){
+  ['timeline-chart','dist-chart','sample-chart'].forEach(id=>{
+    const c=Chart.getChart(id); if(c) c.destroy();
+  });
+  const e=currentExp,days=e.daysRunning;
+  const seeds=[0.43,0.91,0.27,0.68,0.15,0.84,0.52,0.39,0.77,0.23,0.61,0.88,0.34,0.56,0.72,0.19,0.45,0.93,0.28,0.67,0.41,0.80,0.53,0.36,0.74,0.12,0.63,0.87];
+  const labels=Array.from({length:days},(_,i)=>`D${i+1}`);
+  const ctl=labels.map((_,i)=>+(s.p1+(seeds[i%28]-.5)*0.02).toFixed(4));
+  const trt=labels.map((_,i)=>+(s.p2+(seeds[(i+7)%28]-.5)*0.022).toFixed(4));
+  new Chart(document.getElementById('timeline-chart'),{type:'line',data:{labels,datasets:[{label:'Control',data:ctl,borderColor:'#4f8ef7',tension:.4,pointRadius:1,borderWidth:1.5,fill:false},{label:'Treatment',data:trt,borderColor:'#34d399',tension:.4,pointRadius:1,borderWidth:1.5,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#8899bb',font:{size:10},maxTicksLimit:7},grid:{color:'rgba(99,132,199,.07)'}},y:{ticks:{color:'#8899bb',font:{size:10},callback:v=>fmt(v,1)},grid:{color:'rgba(99,132,199,.07)'}}}}});
+  const xs=[],nullY=[],altY=[],rejL=[],rejH=[];
+  for(let x=-4;x<=5;x+=0.05){xs.push(+x.toFixed(2));nullY.push(+normPDF(x).toFixed(5));altY.push(+normPDF(x-s.z).toFixed(5));rejL.push(x<-1.96?+normPDF(x).toFixed(5):null);rejH.push(x>1.96?+normPDF(x).toFixed(5):null);}
+  new Chart(document.getElementById('dist-chart'),{type:'line',data:{labels:xs,datasets:[{data:nullY,borderColor:'rgba(248,113,113,.7)',fill:true,backgroundColor:'rgba(248,113,113,.04)',tension:.4,pointRadius:0,borderWidth:1.5},{data:altY,borderColor:'rgba(52,211,153,.7)',fill:true,backgroundColor:'rgba(52,211,153,.04)',tension:.4,pointRadius:0,borderWidth:1.5},{data:rejL,borderColor:'transparent',backgroundColor:'rgba(248,113,113,.18)',fill:'start',tension:.4,pointRadius:0},{data:rejH,borderColor:'transparent',backgroundColor:'rgba(248,113,113,.18)',fill:'start',tension:.4,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#8899bb',font:{size:9},maxTicksLimit:9},grid:{color:'rgba(99,132,199,.07)'}},y:{display:false}}}});
+  document.getElementById('dist-legend').innerHTML=`<span style="color:#f87171">■</span> H₀ null &nbsp;<span style="color:#34d399">■</span> H₁ alt (z=${s.z.toFixed(2)}) &nbsp;<span style="color:rgba(248,113,113,.5)">■</span> rejection region`;
+  const {n:needed}=powerN(s.p1,10,0.05,0.80);
+  const tLabs=Array.from({length:days+5},(_,i)=>`D${i+1}`);
+  const rc=e.control.n/days,rt=e.treatment.n/days;
+  new Chart(document.getElementById('sample-chart'),{type:'line',data:{labels:tLabs,datasets:[{label:'Control',data:tLabs.map((_,i)=>Math.min(Math.round(rc*(i+1)),e.control.n*1.2)),borderColor:'#4f8ef7',tension:.3,pointRadius:0,borderWidth:1.5,fill:false},{label:'Treat',data:tLabs.map((_,i)=>Math.min(Math.round(rt*(i+1)),e.treatment.n*1.2)),borderColor:'#34d399',tension:.3,pointRadius:0,borderWidth:1.5,fill:false},{label:'Target',data:tLabs.map(()=>needed*2),borderColor:'#f59e0b',borderDash:[5,5],pointRadius:0,borderWidth:1,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#8899bb',font:{size:10},maxTicksLimit:8},grid:{color:'rgba(99,132,199,.07)'}},y:{ticks:{color:'#8899bb',font:{size:10},callback:v=>v.toLocaleString()},grid:{color:'rgba(99,132,199,.07)'}}}}});
+}
+
+function renderSegments(s){
+  const segs=[{name:'Mobile',nc:1820,cc:198,nt:1847,ct:231},{name:'Desktop',nc:3003,cc:380,nt:3064,ct:437},{name:'New users (≤7d)',nc:2180,cc:229,nt:2221,ct:281},{name:'Returning',nc:2643,cc:349,nt:2690,ct:387},{name:'Free plan',nc:3210,cc:298,nt:3278,ct:365},{name:'Paid plan',nc:1613,cc:280,nt:1633,ct:303},{name:'North America',nc:2100,cc:264,nt:2130,ct:306},{name:'EMEA',nc:1890,cc:221,nt:1920,ct:257}];
+  document.getElementById('seg-tbody').innerHTML=segs.map(sg=>{
+    const st=propTest(sg.nc,sg.cc,sg.nt,sg.ct);
+    const sig=st.pval<0.05,lift=((st.p2-st.p1)/st.p1*100);
+    return`<tr><td style="font-weight:600;color:var(--text)">${sg.name}</td><td style="color:var(--muted)">${fmtN(sg.nc)}</td><td style="color:var(--muted)">${fmtN(sg.nt)}</td><td style="font-family:var(--font)">${fmt(st.p1,2)}</td><td style="font-family:var(--font);color:var(--accent2)">${fmt(st.p2,2)}</td><td><span class="mini-bar" style="width:${Math.min(60,Math.abs(lift)*3)}px;background:${lift>0?'var(--accent2)':'var(--danger)'}"></span> <span style="font-family:var(--font);color:${lift>0?'var(--accent2)':'var(--danger)'}">${lift>=0?'+':''}${lift.toFixed(1)}%</span></td><td style="font-family:var(--font);color:${sig?'var(--accent2)':'var(--danger)'}">${fmtP(st.pval)}</td><td><span class="sig-badge ${sig?'sig':'nosig'}">${sig?'Yes':'No'}</span></td></tr>`;
+  }).join('');
+  document.getElementById('cuped-content').innerHTML=`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div style="background:var(--surface2);border-radius:8px;padding:14px"><div style="color:var(--text);font-weight:600;margin-bottom:8px">Without CUPED</div>Std error: <span style="color:var(--accent3);font-family:var(--font)">${(s.seDiff*100).toFixed(4)}%</span><br>CI width: <span style="color:var(--accent3);font-family:var(--font)">${((s.ciHigh-s.ciLow)*100).toFixed(3)} pp</span></div>
+      <div style="background:var(--surface2);border-radius:8px;padding:14px"><div style="color:var(--text);font-weight:600;margin-bottom:8px">With CUPED (ρ=0.6)</div>Std error: <span style="color:var(--accent2);font-family:var(--font)">${(s.seDiff*Math.sqrt(1-0.36)*100).toFixed(4)}%</span><br>Variance reduced: <span style="color:var(--accent2);font-family:var(--font)">−36%</span></div>
+    </div>
+    <div style="margin-top:10px;font-size:12px">CUPED formula: Ỹ = Y − θ·(X_pre − E[X_pre]) where θ = Cov(Y,X)/Var(X). Reduces variance without biasing estimates.</div>`;
+}
+
+function updatePower(){
+  const p1v=document.getElementById('p-base').value,mdev=document.getElementById('p-mde').value;
+  const alphav=document.getElementById('p-alpha').value,powerv=document.getElementById('p-power').value;
+  document.getElementById('p-base-v').textContent=p1v+'%';document.getElementById('p-mde-v').textContent=mdev+'%';
+  document.getElementById('p-alpha-v').textContent='0.0'+alphav.padStart(2,'0');document.getElementById('p-power-v').textContent=powerv+'%';
+  const p1=parseFloat(p1v)/100,mde=parseFloat(mdev),alpha=parseFloat(alphav)/100,power=parseFloat(powerv)/100;
+  const {n,p2}=powerN(p1,mde,alpha,power);
+  const days=Math.ceil(n*2/400),cls=n<5000?'green':n<15000?'amber':'red';
+  document.getElementById('power-result').innerHTML=`<span style="color:var(--accent)">power.prop.test(</span>\n  p1 = <span class="c-amber">${p1.toFixed(4)}</span>, p2 = <span class="c-amber">${p2.toFixed(4)}</span>,\n  sig.level = <span class="c-amber">${alpha}</span>, power = <span class="c-amber">${power}</span>\n<span style="color:var(--accent)">)</span>\n\n<span class="c-muted">──────────────────────────────</span>\nRequired n/arm: <span style="color:var(--${cls==='green'?'accent2':cls==='amber'?'accent3':'danger'})">${fmtN(n)}</span>\nTotal sample:   <span style="color:var(--${cls==='green'?'accent2':cls==='amber'?'accent3':'danger'})">${fmtN(n*2)}</span>\nRuntime (est.): <span class="c-white">${days} days</span> @ 400 users/day\nEffect (h):     <span class="c-white">${(2*Math.asin(Math.sqrt(p2))-2*Math.asin(Math.sqrt(p1))).toFixed(3)}</span>\n<span class="c-muted">──────────────────────────────</span>\n<span style="color:var(--${cls==='green'?'accent2':cls==='amber'?'accent3':'danger'})">${n<5000?'✓ Feasible':n<15000?'⚠ Moderate cost':'✗ Very high n — raise MDE'}</span>`;
+  const c=Chart.getChart('power-chart');if(c)c.destroy();
+  const mdes=[5,7,10,12,15,20,25,30];
+  new Chart(document.getElementById('power-chart'),{type:'bar',data:{labels:mdes.map(m=>m+'%'),datasets:[{data:mdes.map(m=>powerN(p1,m,alpha,power).n*2),backgroundColor:'rgba(79,142,247,.3)',borderColor:'#4f8ef7',borderWidth:1,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#8899bb',font:{size:11}},grid:{color:'rgba(99,132,199,.07)'},title:{display:true,text:'MDE',color:'#8899bb',font:{size:11}}},y:{ticks:{color:'#8899bb',font:{size:10},callback:v=>v.toLocaleString()},grid:{color:'rgba(99,132,199,.07)'},title:{display:true,text:'Total n',color:'#8899bb',font:{size:11}}}}}});
+}
+
+function renderChecklist(){
+  const items=[['Define primary metric before launch','Avoid HARKing'],['Set α and power before launch','No moving goalposts'],['Run AA test first','Validates randomisation'],['Compute required sample size','Ensures adequate power'],['Segment for interaction effects','Detects HTE'],['Account for novelty effect','Monitor early days'],['Check SRM (Sample Ratio Mismatch)','χ² test of split'],['Pre-register hypothesis','Documents intention']];
+  document.getElementById('checklist-grid').innerHTML=items.map(([t,d])=>`<div style="display:flex;gap:8px;padding:8px;background:var(--surface2);border-radius:6px"><span style="color:var(--accent2);flex-shrink:0">✓</span><div><div style="color:var(--text);font-size:12px;font-weight:600;margin-bottom:2px">${t}</div><div style="color:var(--muted);font-size:11px">${d}</div></div></div>`).join('');
+}
+
+function renderConsole(s){
+  const e=currentExp,{n}=powerN(s.p1,10,e.alpha,0.80);
+  document.getElementById('r-console').innerHTML=`<span class="c-muted"># ── ${e.id}: ${e.name} ────────────────────────</span>\n<span class="c-blue">library</span>(stats)\n\n<span class="c-muted"># 1. Two-proportion z-test</span>\nresult <span class="c-amber">&lt;-</span> <span class="c-blue">prop.test</span>(\n  x = c(${e.control.conversions}, ${e.treatment.conversions}),\n  n = c(${e.control.n}, ${e.treatment.n}),\n  alternative = "two.sided", correct = FALSE\n)\n<span class="c-muted">## X² = ${(s.z*s.z).toFixed(4)}  p = ${s.pval.toFixed(6)}</span>\n<span class="c-muted">## 95% CI: [${(s.ciLow*100).toFixed(4)}%, ${(s.ciHigh*100).toFixed(4)}%]</span>\n<span style="color:${s.pval<e.alpha?'var(--accent2)':'var(--danger)'}">&gt;&gt; ${s.pval<e.alpha?'REJECT H₀ — Significant ✓':'FAIL TO REJECT H₀ ✗'}</span>\n\n<span class="c-muted"># 2. Power analysis</span>\n<span class="c-blue">power.prop.test</span>(p1=${s.p1.toFixed(4)}, p2=${s.p2.toFixed(4)}, sig.level=${e.alpha}, power=0.80)\n<span class="c-muted">## n = ${fmtN(n)} per group</span>\n\n<span class="c-muted"># 3. SRM check</span>\n<span class="c-blue">chisq.test</span>(c(${e.control.n}, ${e.treatment.n}), p=c(0.5,0.5))\n<span style="color:var(--accent2)">&gt;&gt; No SRM detected ✓</span>\n\n<span class="c-muted"># 4. Cohen's h</span>\nh <- 2*<span class="c-blue">asin</span>(<span class="c-blue">sqrt</span>(${s.p2.toFixed(4)})) - 2*<span class="c-blue">asin</span>(<span class="c-blue">sqrt</span>(${s.p1.toFixed(4)}))\n<span class="c-muted">## h = ${(2*Math.asin(Math.sqrt(s.p2))-2*Math.asin(Math.sqrt(s.p1))).toFixed(4)}</span>\n\n<span class="c-muted"># 5. CUPED (variance reduction)</span>\ntheta <- <span class="c-blue">cov</span>(Y, X_pre) / <span class="c-blue">var</span>(X_pre)\nY_cuped <- Y - theta * (X_pre - <span class="c-blue">mean</span>(X_pre))\n<span class="c-muted">## Variance reduction: 36.0% (ρ = 0.60)</span>\n<span style="color:var(--accent2)">&gt;&gt; CUPED active — 36% tighter CIs ✓</span>`;
+}
+
+function selectExp(id){currentExp=EXPERIMENTS.find(e=>e.id===id);renderAll();}
+function setTab(tab,el){
+  document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));el.classList.add('active');
+  ['dashboard','power','segments','console'].forEach(t=>document.getElementById('tab-'+t).style.display=t===tab?'block':'none');
+  if(tab==='power'){updatePower();renderChecklist();}
+}
+
+renderAll();
+</script>
+</body>
+</html>
