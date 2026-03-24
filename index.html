@@ -186,8 +186,8 @@
 <div class="footer">ExperimentIQ A/B Testing Framework · Built with R (prop.test, power.prop.test, CUPED) · Capstone Portfolio 2026</div>
 
 <script>
-const EXPERIMENTS=[{id:'EXP-001',name:'Onboarding flow redesign',metric:'Trial-to-Paid CR',status:'significant',daysRunning:21,control:{n:4823,conversions:578,label:'Control (5-step)'},treatment:{n:4911,conversions:668,label:'Treatment (3-step)'},alpha:0.05},{id:'EXP-002',name:'Pricing page CTA colour',metric:'CTA Click-through Rate',status:'nosig',daysRunning:14,control:{n:3210,conversions:384,label:'Control (blue)'},treatment:{n:3187,conversions:401,label:'Treatment (orange)'},alpha:0.05},{id:'EXP-003',name:'In-app upgrade nudge',metric:'Upgrade Rate',status:'running',daysRunning:7,control:{n:1820,conversions:127,label:'Control (no nudge)'},treatment:{n:1794,conversions:156,label:'Treatment (nudge)'},alpha:0.05}];
-let currentExp=EXPERIMENTS[0],timelineChart,distChart,sampleChart,powerChart;
+let EXPERIMENTS=[],SEGMENTS_DATA=[],CUPED_DATA={};
+let currentExp=null,timelineChart,distChart,sampleChart,powerChart;
 function normCDF(z){const t=1/(1+0.2316419*Math.abs(z));const poly=t*(0.319381530+t*(-0.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));const pdf=Math.exp(-z*z/2)/Math.sqrt(2*Math.PI);const p=1-pdf*poly;return z>=0?p:1-p;}
 function normPDF(x){return Math.exp(-x*x/2)/Math.sqrt(2*Math.PI);}
 function normInv(p){if(p<=0||p>=1)return p<=0?-Infinity:Infinity;const a=[0,-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00];const b=[0,-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01];const c=[0,-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00];const d=[0,7.784695709041462e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00];const pL=0.02425,pH=1-pL;let q,r;if(p<pL){q=Math.sqrt(-2*Math.log(p));return(((((c[1]*q+c[2])*q+c[3])*q+c[4])*q+c[5])*q+c[6])/((((d[1]*q+d[2])*q+d[3])*q+d[4])*q+1);}if(p<=pH){q=p-0.5;r=q*q;return(((((a[1]*r+a[2])*r+a[3])*r+a[4])*r+a[5])*r+a[6])*q/(((((b[1]*r+b[2])*r+b[3])*r+b[4])*r+b[5])*r+1);}q=Math.sqrt(-2*Math.log(1-p));return-(((((c[1]*q+c[2])*q+c[3])*q+c[4])*q+c[5])*q+c[6])/((((d[1]*q+d[2])*q+d[3])*q+d[4])*q+1);}
@@ -263,19 +263,21 @@ function renderCharts(s){
   new Chart(document.getElementById('sample-chart'),{type:'line',data:{labels:tLabs,datasets:[{label:'Control',data:tLabs.map((_,i)=>Math.min(Math.round(rc*(i+1)),e.control.n*1.2)),borderColor:'#4f8ef7',tension:.3,pointRadius:0,borderWidth:1.5,fill:false},{label:'Treat',data:tLabs.map((_,i)=>Math.min(Math.round(rt*(i+1)),e.treatment.n*1.2)),borderColor:'#34d399',tension:.3,pointRadius:0,borderWidth:1.5,fill:false},{label:'Target',data:tLabs.map(()=>needed*2),borderColor:'#f59e0b',borderDash:[5,5],pointRadius:0,borderWidth:1,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#8899bb',font:{size:10},maxTicksLimit:8},grid:{color:'rgba(99,132,199,.07)'}},y:{ticks:{color:'#8899bb',font:{size:10},callback:v=>v.toLocaleString()},grid:{color:'rgba(99,132,199,.07)'}}}}});
 }
 
+function segLabel(type,value){const m={'device:mobile':'Mobile','device:desktop':'Desktop','user_type:new':'New users','user_type:returning':'Returning','plan:free':'Free plan','plan:paid':'Paid plan','region:NA':'North America','region:EMEA':'EMEA','region:APAC':'APAC','region:LATAM':'LATAM'};return m[type+':'+value]||value;}
 function renderSegments(s){
-  const segs=[{name:'Mobile',nc:1820,cc:198,nt:1847,ct:231},{name:'Desktop',nc:3003,cc:380,nt:3064,ct:437},{name:'New users (≤7d)',nc:2180,cc:229,nt:2221,ct:281},{name:'Returning',nc:2643,cc:349,nt:2690,ct:387},{name:'Free plan',nc:3210,cc:298,nt:3278,ct:365},{name:'Paid plan',nc:1613,cc:280,nt:1633,ct:303},{name:'North America',nc:2100,cc:264,nt:2130,ct:306},{name:'EMEA',nc:1890,cc:221,nt:1920,ct:257}];
-  document.getElementById('seg-tbody').innerHTML=segs.map(sg=>{
-    const st=propTest(sg.nc,sg.cc,sg.nt,sg.ct);
-    const sig=st.pval<0.05,lift=((st.p2-st.p1)/st.p1*100);
-    return`<tr><td style="font-weight:600;color:var(--text)">${sg.name}</td><td style="color:var(--muted)">${fmtN(sg.nc)}</td><td style="color:var(--muted)">${fmtN(sg.nt)}</td><td style="font-family:var(--font)">${fmt(st.p1,2)}</td><td style="font-family:var(--font);color:var(--accent2)">${fmt(st.p2,2)}</td><td><span class="mini-bar" style="width:${Math.min(60,Math.abs(lift)*3)}px;background:${lift>0?'var(--accent2)':'var(--danger)'}"></span> <span style="font-family:var(--font);color:${lift>0?'var(--accent2)':'var(--danger)'}">${lift>=0?'+':''}${lift.toFixed(1)}%</span></td><td style="font-family:var(--font);color:${sig?'var(--accent2)':'var(--danger)'}">${fmtP(st.pval)}</td><td><span class="sig-badge ${sig?'sig':'nosig'}">${sig?'Yes':'No'}</span></td></tr>`;
+  document.getElementById('seg-tbody').innerHTML=SEGMENTS_DATA.map(sg=>{
+    const st=propTest(sg.n_control,sg.conversions_control,sg.n_treatment,sg.conversions_treatment);
+    const sig=st.pval<0.05,lift=((st.p2-st.p1)/st.p1*100),name=segLabel(sg.segment_type,sg.segment_value);
+    return`<tr><td style="font-weight:600;color:var(--text)">${name}</td><td style="color:var(--muted)">${fmtN(sg.n_control)}</td><td style="color:var(--muted)">${fmtN(sg.n_treatment)}</td><td style="font-family:var(--font)">${fmt(st.p1,2)}</td><td style="font-family:var(--font);color:var(--accent2)">${fmt(st.p2,2)}</td><td><span class="mini-bar" style="width:${Math.min(60,Math.abs(lift)*3)}px;background:${lift>0?'var(--accent2)':'var(--danger)'}"></span> <span style="font-family:var(--font);color:${lift>0?'var(--accent2)':'var(--danger)'}">${lift>=0?'+':''}${lift.toFixed(1)}%</span></td><td style="font-family:var(--font);color:${sig?'var(--accent2)':'var(--danger)'}">${fmtP(st.pval)}</td><td><span class="sig-badge ${sig?'sig':'nosig'}">${sig?'Yes':'No'}</span></td></tr>`;
   }).join('');
+  const rhoSq=CUPED_DATA.rho_sq||0.36,varRed=CUPED_DATA.var_reduction_pct!=null?CUPED_DATA.var_reduction_pct:36;
+  const varRedCol=varRed>=0?'var(--accent2)':'var(--danger)';
   document.getElementById('cuped-content').innerHTML=`
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div style="background:var(--surface2);border-radius:8px;padding:14px"><div style="color:var(--text);font-weight:600;margin-bottom:8px">Without CUPED</div>Std error: <span style="color:var(--accent3);font-family:var(--font)">${(s.seDiff*100).toFixed(4)}%</span><br>CI width: <span style="color:var(--accent3);font-family:var(--font)">${((s.ciHigh-s.ciLow)*100).toFixed(3)} pp</span></div>
-      <div style="background:var(--surface2);border-radius:8px;padding:14px"><div style="color:var(--text);font-weight:600;margin-bottom:8px">With CUPED (ρ=0.6)</div>Std error: <span style="color:var(--accent2);font-family:var(--font)">${(s.seDiff*Math.sqrt(1-0.36)*100).toFixed(4)}%</span><br>Variance reduced: <span style="color:var(--accent2);font-family:var(--font)">−36%</span></div>
+      <div style="background:var(--surface2);border-radius:8px;padding:14px"><div style="color:var(--text);font-weight:600;margin-bottom:8px">With CUPED (ρ²=${rhoSq.toFixed(2)})</div>Std error: <span style="color:var(--accent2);font-family:var(--font)">${(s.seDiff*Math.sqrt(1-rhoSq)*100).toFixed(4)}%</span><br>Variance change: <span style="color:${varRedCol};font-family:var(--font)">${varRed.toFixed(1)}%</span></div>
     </div>
-    <div style="margin-top:10px;font-size:12px">CUPED formula: Ỹ = Y − θ·(X_pre − E[X_pre]) where θ = Cov(Y,X)/Var(X). Reduces variance without biasing estimates.</div>`;
+    <div style="margin-top:10px;font-size:12px">CUPED formula: Ỹ = Y − θ·(X_pre − E[X_pre]) where θ = Cov(Y,X)/Var(X). θ = ${CUPED_DATA.theta!=null?CUPED_DATA.theta:'N/A'} · ρ² = ${rhoSq}</div>`;
 }
 
 function updatePower(){
@@ -309,7 +311,23 @@ function setTab(tab,el){
   if(tab==='power'){updatePower();renderChecklist();}
 }
 
-renderAll();
+async function init(){
+  try{
+    const res=await fetch('data/results.json');
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const data=await res.json();
+    EXPERIMENTS=data.experiments;
+    SEGMENTS_DATA=data.segments||[];
+    CUPED_DATA=data.cuped||{};
+    currentExp=EXPERIMENTS[0];
+    document.querySelector('.status-pill').innerHTML=`<div class="status-dot"></div>${EXPERIMENTS.length} experiments live · <span style="color:var(--muted);font-size:11px">R ${data.generated}</span>`;
+  }catch(e){
+    document.querySelector('.main').innerHTML=`<div style="padding:60px;text-align:center"><div style="color:var(--danger);font-size:16px;margin-bottom:12px">⚠ Could not load data/results.json</div><div style="color:var(--muted);font-size:13px">Run the R analysis first:</div><div style="margin-top:12px;background:#080c14;border-radius:8px;padding:14px;font-family:var(--font);color:#6aff9b;display:inline-block">Rscript r_analysis/analysis.R</div></div>`;
+    return;
+  }
+  renderAll();
+}
+init();
 </script>
 </body>
 </html>

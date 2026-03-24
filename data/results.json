@@ -1,0 +1,200 @@
+{
+  "generated": "2026-03-24 05:08:22",
+  "experiments": [
+    {
+      "id": "EXP-001",
+      "name": "Onboarding Flow Redesign",
+      "metric": "Trial-to-Paid CR",
+      "status": "significant",
+      "daysRunning": 21,
+      "alpha": 0.05,
+      "control": {
+        "n": 4823,
+        "conversions": 572,
+        "label": "Control (5-step)"
+      },
+      "treatment": {
+        "n": 4911,
+        "conversions": 669,
+        "label": "Treatment (3-step)"
+      },
+      "stats": {
+        "p_value": 0.0091,
+        "chi_sq": 6.7963,
+        "ci_low": -0.0309,
+        "ci_high": -0.0044,
+        "lift": 0.1486,
+        "abs_diff": 0.0176,
+        "cohens_h": 0.0529
+      },
+      "srm": {
+        "chi_sq": 0.7956,
+        "p_value": 0.3724,
+        "detected": false
+      },
+      "power": {
+        "n_per_arm": 5617,
+        "n_total": 11234
+      }
+    },
+    {
+      "id": "EXP-002",
+      "name": "Pricing Page CTA Colour",
+      "metric": "CTA Click-through Rate",
+      "status": "nosig",
+      "daysRunning": 14,
+      "alpha": 0.05,
+      "control": {
+        "n": 3210,
+        "conversions": 387,
+        "label": "Control (blue)"
+      },
+      "treatment": {
+        "n": 3187,
+        "conversions": 365,
+        "label": "Treatment (orange)"
+      },
+      "stats": {
+        "p_value": 0.4538,
+        "chi_sq": 0.5611,
+        "ci_low": -0.0098,
+        "ci_high": 0.0218,
+        "lift": -0.05,
+        "abs_diff": -0.006,
+        "cohens_h": 0.0187
+      },
+      "srm": {
+        "chi_sq": 0.0827,
+        "p_value": 0.7737,
+        "detected": false
+      },
+      "power": {
+        "n_per_arm": 44736,
+        "n_total": 89472
+      }
+    },
+    {
+      "id": "EXP-003",
+      "name": "In-App Upgrade Nudge",
+      "metric": "Upgrade Rate",
+      "status": "running",
+      "daysRunning": 7,
+      "alpha": 0.05,
+      "control": {
+        "n": 1820,
+        "conversions": 149,
+        "label": "Control (no nudge)"
+      },
+      "treatment": {
+        "n": 1794,
+        "conversions": 132,
+        "label": "Treatment (nudge)"
+      },
+      "stats": {
+        "p_value": 0.3521,
+        "chi_sq": 0.8658,
+        "ci_low": -0.0092,
+        "ci_high": 0.0257,
+        "lift": -0.1013,
+        "abs_diff": -0.0083,
+        "cohens_h": 0.031
+      },
+      "srm": {
+        "chi_sq": 0.1871,
+        "p_value": 0.6654,
+        "detected": false
+      },
+      "power": {
+        "n_per_arm": 16375,
+        "n_total": 32750
+      }
+    }
+  ],
+  "segments": [
+    {
+      "segment_type": "device",
+      "segment_value": "desktop",
+      "n_control": 2938,
+      "n_treatment": 3057,
+      "conversions_control": 351,
+      "conversions_treatment": 410
+    },
+    {
+      "segment_type": "device",
+      "segment_value": "mobile",
+      "n_control": 1885,
+      "n_treatment": 1854,
+      "conversions_control": 221,
+      "conversions_treatment": 259
+    },
+    {
+      "segment_type": "plan",
+      "segment_value": "free",
+      "n_control": 3169,
+      "n_treatment": 3174,
+      "conversions_control": 389,
+      "conversions_treatment": 425
+    },
+    {
+      "segment_type": "plan",
+      "segment_value": "paid",
+      "n_control": 1654,
+      "n_treatment": 1737,
+      "conversions_control": 183,
+      "conversions_treatment": 244
+    },
+    {
+      "segment_type": "region",
+      "segment_value": "APAC",
+      "n_control": 571,
+      "n_treatment": 585,
+      "conversions_control": 70,
+      "conversions_treatment": 76
+    },
+    {
+      "segment_type": "region",
+      "segment_value": "EMEA",
+      "n_control": 1853,
+      "n_treatment": 1908,
+      "conversions_control": 224,
+      "conversions_treatment": 237
+    },
+    {
+      "segment_type": "region",
+      "segment_value": "LATAM",
+      "n_control": 222,
+      "n_treatment": 260,
+      "conversions_control": 19,
+      "conversions_treatment": 34
+    },
+    {
+      "segment_type": "region",
+      "segment_value": null,
+      "n_control": 2177,
+      "n_treatment": 2158,
+      "conversions_control": 259,
+      "conversions_treatment": 322
+    },
+    {
+      "segment_type": "user_type",
+      "segment_value": "new",
+      "n_control": 2165,
+      "n_treatment": 2220,
+      "conversions_control": 259,
+      "conversions_treatment": 283
+    },
+    {
+      "segment_type": "user_type",
+      "segment_value": "returning",
+      "n_control": 2658,
+      "n_treatment": 2691,
+      "conversions_control": 313,
+      "conversions_treatment": 386
+    }
+  ],
+  "cuped": {
+    "theta": 0.0941,
+    "var_reduction_pct": -36,
+    "rho_sq": 0.36
+  }
+}
